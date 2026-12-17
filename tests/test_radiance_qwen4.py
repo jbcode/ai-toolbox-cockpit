@@ -130,7 +130,7 @@ def test_download_choices_follow_platform_and_reuse_the_model_directory(tmp_path
             assert select.value == STRIX and table.row_count == 1
             panel.set_platform('r9700')
             await pilot.pause()
-            assert select.value != STRIX and table.row_count == 2
+            assert select.value != STRIX and table.row_count == 3
             panel.set_platform('strix-halo')
             await pilot.pause()
             assert select.value == STRIX and table.row_count == 1

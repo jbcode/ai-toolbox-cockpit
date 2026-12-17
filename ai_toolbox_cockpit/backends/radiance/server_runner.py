@@ -56,9 +56,9 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
     thinking_effort = model.thinking_effort if thinking_effort == 'auto' else thinking_effort
     if thinking_effort not in {'auto', 'none', 'low', 'medium', 'high', 'xhigh'}:
         raise ValueError('Select a supported thinking effort.')
-    if placement not in {'auto', 'all_vram'}:
+    if placement not in {'auto', 'all_vram', 'expert_tiered'}:
         raise ValueError('Select an available weight-placement profile.')
-    if host_pool_mib is not None and not 0 <= host_pool_mib <= 49152:
+    if host_pool_mib is not None and not 0 <= host_pool_mib <= 98304:
         raise ValueError('Invalid per-GPU pinned host-memory budget.')
     if gpu_memory_mib is not None and (type(gpu_memory_mib) is not int or gpu_memory_mib < 1):
         raise ValueError('GPU-memory budget must be a positive integer in MiB.')
@@ -77,6 +77,8 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
     command.extend(upgrade_groups_for_podman(engine, list(engine_args)))
     if engine == 'podman':
         command += ['--security-opt', 'label=disable', '--userns=keep-id']
+    for env_key, env_value in sorted(model.environment.items()):
+        command += ['-e', f'{env_key}={env_value}']
     bind = f'[{address}]' if address.version == 6 else str(address)
     command += ['-p', f'{bind}:{port}:{port}', '-v', f'{path}:/models/model.rad:ro', image]
     if model.config_format == 'yaml':
@@ -97,6 +99,13 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
                 '--tp-wire', 'exact', '--placement', placement,
                 '--ngram-placement', profile.ngram_placement or model.ngram_placement,
                 '--num-speculative-tokens', str(depth)]
+    if speculation == 'dspark':
+        if model.dspark_walk:
+            command += ['--dspark-walk', 'on']
+        if model.draft_suffix:
+            command += ['--draft-suffix', 'on']
+        if model.draft_suffix_max is not None:
+            command += ['--draft-suffix-max', str(model.draft_suffix_max)]
     if profile.checkpoint_slots is not None:
         command += ['--checkpoint-slots', str(profile.checkpoint_slots)]
     for field, flag in (
@@ -105,6 +114,8 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
         ('embedding_placement', '--embedding-placement'),
         ('host_headroom_mib', '--host-headroom-mib'),
         ('prefix_cache_mib', '--prefix-cache-mib'),
+        ('vision_tower_placement', '--vision-tower-placement'),
+        ('prefix_resume', '--prefix-resume'),
     ):
         value = getattr(profile, field)
         if value is not None:
@@ -115,6 +126,16 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
         command += ['--host-pool-mib', str(host_pool_mib)]
     if gpu_memory_mib is not None:
         command += ['--gpu-memory-mib', str(gpu_memory_mib)]
+    if profile.gpu_headroom_mib is not None:
+        command += ['--gpu-headroom-mib', str(profile.gpu_headroom_mib)]
+    if model.sample_temp is not None:
+        command += ['--temp', str(model.sample_temp)]
+    if model.sample_top_p is not None:
+        command += ['--top-p', str(model.sample_top_p)]
+    if model.sample_min_p is not None:
+        command += ['--min-p', str(model.sample_min_p)]
+    if model.default_max_tokens is not None:
+        command += ['--default-max-tokens', str(model.default_max_tokens)]
     if not vision_enabled:
         command += ['--mm-max-patches', '0']
     if thinking_effort != 'auto':

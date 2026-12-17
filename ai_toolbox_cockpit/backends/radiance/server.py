@@ -150,7 +150,7 @@ class RadianceServerPanel(BackendServerPanel):
         decoding = self.query_one('#radiance-speculation', SearchableSelect)
         choice = self._speculation_choice or saved.get('speculation', 'bundled')
         decoding.set_options([('Disabled', 'baseline'),
-                              ({'mtp': 'MTP', 'dflash2': 'DFlash2'}[model.speculation], 'bundled')])
+                              ({'mtp': 'MTP', 'dflash2': 'DFlash2', 'dspark': 'DSpark'}[model.speculation], 'bundled')])
         decoding.value = choice if choice in {'baseline', 'bundled'} else 'bundled'
         self.speculation_changed()
         vision = self.query_one('#radiance-vision', SearchableSelect)
@@ -158,7 +158,7 @@ class RadianceServerPanel(BackendServerPanel):
         if getattr(self, '_vision_control_model', None) != model.id:
             if model.vision and saved.get('vision_model_id') == model.id:
                 previous_vision = saved.get('vision', 'enabled')
-            elif model.family == 'qwen4' and model.vision:
+            elif model.family in {'qwen4', 'deepseek_v41_flash'} and model.vision:
                 previous_vision = 'enabled'
             self._vision_control_model = model.id
         vision.set_options(([('Enabled', 'enabled')] if model.vision else []) + [('Disabled', 'disabled')])

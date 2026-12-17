@@ -7,8 +7,9 @@ Select **R9700** as the platform, install the engine toolbox, then choose that e
 | Affinity | DeepSeek-V4-Flash-0731, custom 2.875 bpw | Assembled `.aff` target and separate `.dspark.aff` | Speculative decoding disabled or DSpark; one active request; target experts in VRAM |
 | hipfire | DeepSeek-V4-Flash-0731, MQ2R | Native `.mq2r` | Speculative decoding disabled; one active request; F32 KV cache |
 | Strata | DeepSeek-V4.1-Flash-1017, GSQ-RCO IQ2_XXS 2.00 bpw | Four GGUF backbone shards, Engram and prepared native metadata | Speculative decoding disabled or DSpark; one active request; expert offload to RAM/SSD |
+| Radiance | DeepSeek-V4.1-Flash-1214, IQ2_XXS + Vision (BF16) + DSpark (IQ4_NL) | Single pinned `.rad` container | Speculative decoding disabled or DSpark with five draft tokens; up to five concurrent requests; expert-tiered placement with a 60 GiB host pool |
 
-These are text profiles. Their server APIs and native timing protocols differ; use a benchmark's model, quantization, request count and cache methodology when comparing results. Low-bit model compression also affects quality. A generation rate alone does not establish quality equivalence.
+The Affinity, hipfire and Strata profiles are text-only. Their server APIs and native timing protocols differ; use a benchmark's model, quantization, request count and cache methodology when comparing results. Low-bit model compression also affects quality. A generation rate alone does not establish quality equivalence.
 
 ## Affinity
 
@@ -37,3 +38,11 @@ Then choose the R9700 Strata image and **Prepare for Strata**. Preparation creat
 **Server Mode → Strata** selects speculative decoding disabled or DSpark and defaults to an 8,192-token context. The HTTP wrapper uses all four GPUs, full six-expert routing, a single sequence and the upstream DeepSeek V4.1 chat/template implementation. The engine's `--tp 1` setting is part of this four-GPU placement recipe; it does not mean only one GPU is used. This model exceeds aggregate VRAM, so expert offload remains part of the configuration. Keep the pack and its source model directories together under the configured model root.
 
 Choosing the Intel B70 platform instead restores Strata's separate Flash Next AtomicChat model, preparation and MTP controls.
+
+## Radiance
+
+**Models → Radiance → Download / Repair** downloads the pinned [IQ2_XXS + Vision + DSpark container](https://huggingface.co/AustinM731/deepseek-v4.1-flash-1214-iq2xxs-vision-dspark), revision `1db7300cffe4c42bd16411a8d2e978523df049bf`, 278,594,080,768 bytes. The single `.rad` file carries uniform IQ2_XXS routed experts, a BF16 vision tower, an IQ4_NL DSpark 5-token block drafter and an IQ4_NL Engram table streamed from NVMe.
+
+**Server Mode → Radiance** uses all four cards with expert-tiered placement, a 60 GiB pinned host pool, 128 MiB GPU headroom, disk n-grams, a RAM-resident vision tower, FP8 KV cache, 4096 batched tokens and a 524,288-token default context. Select speculative decoding disabled or DSpark. DSpark uses five draft tokens with walk and suffix decoding, `min-p 0.02`, `temp 1.0`, `top-p 1.0`, `default-max-tokens 65536` and `RADIANCE_DS41_CHAIN=1` in the container environment. Radiance 2.10.1 bounds TP4 draft-chain rows at 32 per step, so concurrent requests are capped at five while drafting. The container's built-in YaRN scaling reaches the published 1,048,576-token window; explicit context values pass through unchanged.
+
+The container requires Radiance 2.9 or newer, with 2.10.1 recommended for the native chat-template fix. The rolling `radiance-rocm-10.1` image bundled Radiance 2.6.0 as of 2026-12-17; rebuild the toolbox with 2.10.1 before serving this model.

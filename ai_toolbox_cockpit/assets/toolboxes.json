@@ -1944,7 +1944,7 @@
       "image": "docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1",
       "channel": "experimental",
       "maturity": "experimental",
-      "description": "Radiance 2.6 and ROCm 10.1 for Qwen4 IQ8R on one, two or four R9700 GPUs, with DFlash2 and native 1M context.",
+      "description": "Radiance 2.6 and ROCm 10.1 for Qwen4 IQ8R on one, two or four R9700 GPUs, with DFlash2 and native 1M context. The DeepSeek-V4.1-Flash-1214 IQ2_XXS container (DSpark, vision) requires Radiance 2.9 or newer, 2.10.1 recommended.",
       "runtime_profile": "amd-rocm",
       "toolbox_compatible": true,
       "features": {

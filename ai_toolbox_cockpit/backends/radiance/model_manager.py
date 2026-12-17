@@ -1,5 +1,5 @@
 """Pinned Radiance containers, with bundled vision and drafting tensors."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 import re
 import math
@@ -41,7 +41,10 @@ class RadianceServingProfile:
     placement: str = 'all_vram'
     host_pool_mib: int | None = None
     gpu_memory_mib: int | None = None
+    gpu_headroom_mib: int | None = None
     max_batched_tokens: int | None = 2048
+    vision_tower_placement: str | None = None
+    prefix_resume: str | None = None
 
     @classmethod
     def from_entry(cls, entry: dict) -> 'RadianceServingProfile':
@@ -85,16 +88,26 @@ class RadianceServingProfile:
         ):
             raise ValueError('Invalid Radiance prefill interleave.')
         validate_rope_scaling(profile.rope_scaling)
-        if profile.placement not in {'auto', 'all_vram'}:
+        if profile.placement not in {'auto', 'all_vram', 'expert_tiered'}:
             raise ValueError('Invalid Radiance weight placement.')
         if profile.host_pool_mib is not None and (
-            type(profile.host_pool_mib) is not int or not 0 <= profile.host_pool_mib <= 49152
+            type(profile.host_pool_mib) is not int or not 0 <= profile.host_pool_mib <= 98304
         ):
             raise ValueError('Invalid per-GPU pinned host-memory budget.')
         for field in ('gpu_memory_mib', 'max_batched_tokens'):
             value = getattr(profile, field)
             if value is not None and (type(value) is not int or value < 1):
                 raise ValueError(f'Invalid Radiance {field}.')
+        if profile.gpu_headroom_mib is not None and (
+            type(profile.gpu_headroom_mib) is not int or profile.gpu_headroom_mib < 0
+        ):
+            raise ValueError('Invalid Radiance GPU headroom.')
+        if profile.gpu_headroom_mib is not None and profile.gpu_memory_mib is not None:
+            raise ValueError('Select either a GPU-memory budget or GPU headroom, not both.')
+        if profile.vision_tower_placement is not None and profile.vision_tower_placement not in {'vram', 'ram'}:
+            raise ValueError('Invalid Radiance vision-tower placement.')
+        if profile.prefix_resume is not None and profile.prefix_resume not in {'exact', 'nearest'}:
+            raise ValueError('Invalid Radiance prefix-resume mode.')
         return profile
 
 
@@ -122,6 +135,14 @@ class RadianceModel:
     kv_cache_dtype: str = 'fp8'
     platforms: tuple[str, ...] = ('r9700',)
     thinking_effort: str = 'auto'
+    dspark_walk: bool = False
+    draft_suffix: bool = False
+    draft_suffix_max: int | None = None
+    sample_temp: float | None = None
+    sample_top_p: float | None = None
+    sample_min_p: float | None = None
+    default_max_tokens: int | None = None
+    environment: dict[str, str] = field(default_factory=dict)
 
     def available_profiles(self) -> tuple[RadianceServingProfile, ...]:
         if self.default_profile != 'default':
@@ -172,7 +193,7 @@ class RadianceModel:
             raise ValueError('Select a compatible single-file .rad model container.')
         if type(model.size_bytes) is not int or model.size_bytes <= 0:
             raise ValueError('Radiance models require an exact positive file size.')
-        if model.speculation not in {'mtp', 'dflash2'} or type(model.draft_tokens) is not int or not 1 <= model.draft_tokens <= 16:
+        if model.speculation not in {'mtp', 'dflash2', 'dspark'} or type(model.draft_tokens) is not int or not 1 <= model.draft_tokens <= 16:
             raise ValueError('Invalid bundled Radiance draft profile.')
         if isinstance(model.tensor_parallel, bool) or model.tensor_parallel not in {1, 2, 4}:
             raise ValueError('Invalid qualified Radiance GPU layout.')
@@ -190,6 +211,33 @@ class RadianceModel:
             raise ValueError('Invalid Radiance KV cache type.')
         if model.thinking_effort not in {'auto', 'none', 'low', 'medium', 'high', 'xhigh'}:
             raise ValueError('Invalid Radiance thinking effort.')
+        if type(model.dspark_walk) is not bool or type(model.draft_suffix) is not bool:
+            raise ValueError('Invalid Radiance DSpark drafter options.')
+        if model.draft_suffix_max is not None and (
+            type(model.draft_suffix_max) is not int or not 1 <= model.draft_suffix_max <= 32
+        ):
+            raise ValueError('Draft suffix limit must be an integer between 1 and 32.')
+        for sampling_field in ('sample_temp', 'sample_top_p', 'sample_min_p'):
+            sample = getattr(model, sampling_field)
+            if sample is None:
+                continue
+            if isinstance(sample, bool) or not isinstance(sample, (int, float)) or not math.isfinite(sample):
+                raise ValueError(f'Invalid Radiance sampling default {sampling_field}.')
+            if sampling_field == 'sample_temp':
+                if sample < 0:
+                    raise ValueError('Radiance temperature must be non-negative.')
+            elif not 0 <= sample <= 1:
+                raise ValueError('Radiance top-p and min-p must be between 0 and 1.')
+        if model.default_max_tokens is not None and (
+            type(model.default_max_tokens) is not int or model.default_max_tokens < 1
+        ):
+            raise ValueError('Default maximum tokens must be a positive integer.')
+        if not isinstance(model.environment, dict) or any(
+            not isinstance(key, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', key)
+            or not isinstance(value, str) or '\x00' in value
+            for key, value in model.environment.items()
+        ):
+            raise ValueError('Invalid Radiance container environment.')
         return model
 
 

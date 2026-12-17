@@ -6376,6 +6376,61 @@
               "max_batched_tokens": null
             }
           ]
+        },
+        {
+          "id": "radiance-deepseek-v41-flash-1214-iq2xxs-dspark-1db7300c",
+          "name": "DeepSeek-V4.1-Flash-1214 IQ2_XXS \u00b7 Vision \u00b7 DSpark \u00b7 R9700",
+          "repo": "AustinM731/deepseek-v4.1-flash-1214-iq2xxs-vision-dspark",
+          "revision": "1db7300cffe4c42bd16411a8d2e978523df049bf",
+          "directory": "deepseek-v41-flash-1214-iq2xxs-dspark-1db7300c",
+          "filename": "deepseek-v4.1-flash-1214-iq2xxs-vision-dspark.rad",
+          "size_bytes": 278594080768,
+          "family": "deepseek_v41_flash",
+          "speculation": "dspark",
+          "draft_tokens": 5,
+          "dspark_walk": true,
+          "draft_suffix": true,
+          "draft_suffix_max": 5,
+          "sample_temp": 1.0,
+          "sample_top_p": 1.0,
+          "sample_min_p": 0.02,
+          "default_max_tokens": 65536,
+          "environment": {
+            "RADIANCE_DS41_CHAIN": "1"
+          },
+          "context_size": 524288,
+          "tensor_parallel": 4,
+          "vision": true,
+          "ngram_placement": "disk",
+          "max_sessions": 5,
+          "default_profile": "tp4-expert-tiered",
+          "toolbox_ids": [
+            "r9700-radiance-rocm-10-1"
+          ],
+          "platforms": [
+            "r9700"
+          ],
+          "config_format": "yaml",
+          "kv_cache_dtype": "fp8",
+          "serving_profiles": [
+            {
+              "id": "tp4-expert-tiered",
+              "name": "4 R9700 GPUs \u00b7 512K \u00b7 expert-tiered DSpark",
+              "tensor_parallel": 4,
+              "max_sessions": 5,
+              "default_sessions": 1,
+              "context_size": 524288,
+              "placement": "expert_tiered",
+              "host_pool_mib": 61440,
+              "gpu_headroom_mib": 128,
+              "max_batched_tokens": 4096,
+              "ngram_placement": "disk",
+              "vision_tower_placement": "ram",
+              "prefix_cache_mib": 6144,
+              "prefix_resume": "nearest",
+              "description": "Expert-tiered weights in a 60 GiB pinned host pool, disk-streamed Engram table and RAM-resident vision tower on four R9700 GPUs. Qualified at 512K context with DSpark drafting. Radiance 2.10.1 caps TP4 concurrency at five requests while drafting."
+            }
+          ]
         }
       ]
     },
