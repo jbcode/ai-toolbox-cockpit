@@ -1,5 +1,9 @@
 # Implementation notes
 
+## 2026-12-18 — Radiance DeepSeek two-GPU derivation
+
+The DeepSeek-V4.1-Flash-1214 IQ2_XXS entry gains a `tp2-expert-tiered` serving profile for two-card R9700 hosts: TP2, expert-tiered placement, a 128 GiB pinned host pool (half of a 256 GB RAM host; the schema sanity maximum rose to 163,840 MiB), disk n-grams, RAM vision tower, 4096 batched tokens, 6 GiB prefix cache with nearest resume, 128 MiB GPU headroom, FP8 KV and the same DSpark k=5 recipe with walk, suffix and sampling defaults. The owner qualified only the four-GPU configuration; with 64 GiB aggregate VRAM the expert overflow moves to the host pool, so the derivation needs roughly 160 GiB or more of system RAM and is untested. The four-GPU profile remains the model default. Placement, the highest usable context and the decode rate must be recorded on the actual host per docs/REMOTE_VALIDATION.md before the derivation is treated as supported.
+
 ## 2026-12-17 — Radiance DeepSeek-V4.1-Flash-1214 IQ2_XXS with DSpark and vision
 
 The Radiance catalogue now pins `AustinM731/deepseek-v4.1-flash-1214-iq2xxs-vision-dspark` at revision `1db7300cffe4c42bd16411a8d2e978523df049bf` (278,594,080,768 bytes, single `.rad`). The qualified profile reproduces the owner's 4×R9700 TP4 serve config: `expert_tiered` placement, 61,440 MiB host pool, 128 MiB GPU headroom, disk n-grams, RAM vision tower, FP8 KV, 4096 batched tokens and 524,288 context. The container's baked-in YaRN reaches the published 1,048,576-token window; explicit context values pass through unclamped per the context policy. DSpark drafting uses five tokens with walk and suffix decoding, `min-p 0.02`, `temp 1.0`, `top-p 1.0`, `default-max-tokens 65536` and `-e RADIANCE_DS41_CHAIN=1`. Concurrency is capped at five sessions because Radiance 2.10.1 skips the MoE all-reduce for TP4 draft-chain steps above 32 rows until the upstream fix lands.

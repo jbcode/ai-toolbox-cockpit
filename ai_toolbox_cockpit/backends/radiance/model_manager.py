@@ -91,7 +91,7 @@ class RadianceServingProfile:
         if profile.placement not in {'auto', 'all_vram', 'expert_tiered'}:
             raise ValueError('Invalid Radiance weight placement.')
         if profile.host_pool_mib is not None and (
-            type(profile.host_pool_mib) is not int or not 0 <= profile.host_pool_mib <= 98304
+            type(profile.host_pool_mib) is not int or not 0 <= profile.host_pool_mib <= 163840
         ):
             raise ValueError('Invalid per-GPU pinned host-memory budget.')
         for field in ('gpu_memory_mib', 'max_batched_tokens'):

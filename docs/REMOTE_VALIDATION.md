@@ -160,3 +160,9 @@ Use the R9700 platform and the Radiance engine selector on the assigned four-GPU
 3. In Server Mode, verify four GPUs, expert-tiered placement, the 60 GiB host pool, 128 MiB GPU headroom, disk n-grams, the RAM vision tower, FP8 KV, 4096 batched tokens, 524288 context, DSpark with five draft tokens plus the walk and suffix flags, `min-p 0.02`, the sampling defaults and `-e RADIANCE_DS41_CHAIN=1` in the command preview. Concurrent requests cannot exceed five.
 4. Start the server, query health/model metadata, send a coherent text request and an actual image request, and verify native draft and accepted-token counters.
 5. Enter a context above 524288, such as the published 1,048,576 window, and confirm it reaches the engine unchanged or the engine reports its own capacity. Stop with Ctrl+C and confirm cleanup, the TUI return and saved choices.
+
+**Two-GPU derivation (2×R9700)** — the profile is derived from the qualified four-GPU allocation and is not owner-tested.
+
+1. Confirm the host has roughly 160 GiB or more of system RAM for the 128 GiB pinned pool and record the actual RAM.
+2. In Server Mode, select the **2 R9700 GPUs · 512K · expert-tiered DSpark** profile and verify `--tp 2`, the pool, headroom, disk n-grams, RAM vision tower and the DSpark recipe in the command preview.
+3. Start the server. If expert placement fails or 512K KV does not fit, lower the context and record the highest usable value, the observed placement and the decode rate; update the profile from the measured result.

@@ -77,6 +77,52 @@ def test_qualified_profile_reproduces_the_owner_serve_allocation():
     assert profile.description
 
 
+def test_tp2_profile_is_a_derived_two_gpu_allocation():
+    model = get_model(MODEL)
+    profile = model.serving_profile('tp2-expert-tiered')
+    assert profile.tensor_parallel == 2
+    assert profile.placement == 'expert_tiered'
+    assert profile.host_pool_mib == 131072
+    assert profile.gpu_headroom_mib == 128
+    assert profile.gpu_memory_mib is None
+    assert profile.max_batched_tokens == 4096
+    assert profile.ngram_placement == 'disk'
+    assert profile.vision_tower_placement == 'ram'
+    assert profile.prefix_cache_mib == 6144
+    assert profile.prefix_resume == 'nearest'
+    assert (profile.max_sessions, profile.default_sessions) == (5, 1)
+    assert profile.context_size == 524288
+    assert profile.description
+    # The owner-qualified four-GPU profile stays the default.
+    assert model.default_profile == 'tp4-expert-tiered'
+    assert {item.id for item in model.available_profiles()} == {'tp4-expert-tiered', 'tp2-expert-tiered'}
+
+
+def test_tp2_launch_keeps_the_qualified_recipe_at_two_ranks(tmp_path):
+    command = launch(tmp_path, serving_profile='tp2-expert-tiered')
+    assert value(command, '--tp') == '2'
+    assert value(command, '--host-pool-mib') == '131072'
+    assert value(command, '--gpu-headroom-mib') == '128'
+    assert value(command, '--placement') == 'expert_tiered'
+    assert value(command, '--ngram-placement') == 'disk'
+    assert value(command, '--vision-tower-placement') == 'ram'
+    assert value(command, '--prefix-cache-mib') == '6144'
+    assert value(command, '--prefix-resume') == 'nearest'
+    assert value(command, '--max-num-batched-tokens') == '4096'
+    assert value(command, '--max-model-len') == '524288'
+    assert value(command, '--num-speculative-tokens') == '5'
+    assert value(command, '--dspark-walk') == 'on'
+    assert value(command, '--draft-suffix') == 'on'
+    assert value(command, '--draft-suffix-max') == '5'
+    assert value(command, '--min-p') == '0.02'
+    assert value(command, '-e') == 'RADIANCE_DS41_CHAIN=1'
+
+
+def test_tp2_profile_rejects_a_four_gpu_layout(tmp_path):
+    with pytest.raises(ValueError, match='2 GPU'):
+        launch(tmp_path, serving_profile='tp2-expert-tiered', tensor_parallel=4)
+
+
 def test_qualified_launch_reproduces_the_owner_serve_config(tmp_path):
     command = launch(tmp_path)
     expected = {
@@ -186,7 +232,7 @@ def test_invalid_container_environment_is_rejected(environment):
     ('placement', 'layer_offload'), ('placement', 'pruned'),
     ('vision_tower_placement', 'host'), ('prefix_resume', 'chunked'),
     ('gpu_headroom_mib', -1), ('gpu_headroom_mib', True), ('gpu_headroom_mib', 1.5),
-    ('host_pool_mib', 98305), ('host_pool_mib', -1),
+    ('host_pool_mib', 163841), ('host_pool_mib', -1),
 ])
 def test_invalid_profile_fields_are_rejected(field, value):
     model = get_model(MODEL)

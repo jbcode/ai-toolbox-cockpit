@@ -58,7 +58,7 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
         raise ValueError('Select a supported thinking effort.')
     if placement not in {'auto', 'all_vram', 'expert_tiered'}:
         raise ValueError('Select an available weight-placement profile.')
-    if host_pool_mib is not None and not 0 <= host_pool_mib <= 98304:
+    if host_pool_mib is not None and not 0 <= host_pool_mib <= 163840:
         raise ValueError('Invalid per-GPU pinned host-memory budget.')
     if gpu_memory_mib is not None and (type(gpu_memory_mib) is not int or gpu_memory_mib < 1):
         raise ValueError('GPU-memory budget must be a positive integer in MiB.')
